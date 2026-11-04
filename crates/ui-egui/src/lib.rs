@@ -8,12 +8,18 @@
 
 /// LightCraft as craft-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_env = "ohos")))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
+    #[cfg(feature = "upstream-branding")]
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.lightcraft.png")),
+    #[cfg(not(feature = "upstream-branding"))]
+    icon_png: None,
     accent: Some([0xf2, 0xa5, 0x16]),
     ..craft_update::suite::LIGHTCRAFT
 };
+
+mod branding;
+pub use branding::{Branding, HostHooks};
 
 pub mod brush_live;
 pub mod canvas_keys;
@@ -151,6 +157,8 @@ pub struct LightcraftApp {
     pub session: Session,
     pub ui: UiState,
     pub services: Services,
+    /// Optional embedding-host customization, separate from platform service constructors.
+    pub hooks: HostHooks,
     pub renderer: render::Renderer,
     pub perf: Perf,
     /// macOS: the host draws the traffic lights over our top bar.

@@ -355,6 +355,8 @@ pub fn font_definitions_with_chinese(craft: &'static [lightcraft_engine::CraftFo
         mono_fallback.push(WEB_CHINESE_FONT.into());
     }
     mono.extend(mono_fallback);
+    #[cfg(target_env = "ohos")]
+    install_ohos_fonts(&mut fonts, script);
     fonts
 }
 
@@ -386,6 +388,22 @@ fn strong_weight(bytes: &'static [u8]) -> Option<FontData> {
     }
     let tweak = egui::FontTweak { coords: egui::epaint::text::VariationCoords::new([(axis.tag, weight)]), ..Default::default() };
     Some(face.tweak(tweak))
+}
+
+/// Prefer the locale's Han forms, retaining Inter and any bundled script faces first.
+#[cfg(target_env = "ohos")]
+fn install_ohos_fonts(fonts: &mut FontDefinitions, script: &str) {
+    let mut faces: Vec<_> = lightcraft_engine::fonts::ohos_system_fonts().iter().collect();
+    if script == "Hant" {
+        faces.sort_by_key(|(name, _)| !name.contains("_TC"));
+    }
+    for (name, bytes) in faces {
+        let name = format!("ohos {name}");
+        fonts.font_data.insert(name.clone(), Arc::new(FontData::from_static(bytes)));
+        for stack in fonts.families.values_mut() {
+            stack.push(name.clone());
+        }
+    }
 }
 
 fn craft_font_name(f: &lightcraft_engine::CraftFont) -> String {

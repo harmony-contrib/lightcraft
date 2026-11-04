@@ -88,6 +88,38 @@ fn covers_cjk(font: &CraftFont) -> bool {
     font.scripts.iter().any(|script| is_cjk_script(script))
 }
 
+/// Installed OpenHarmony faces, shared by UI and export text. Read once; absent, oversized or
+/// malformed files are omitted. Nothing is copied into the application or repository.
+#[cfg(target_env = "ohos")]
+pub fn ohos_system_fonts() -> &'static [(&'static str, Vec<u8>)] {
+    use std::io::Read;
+    static FONTS: std::sync::OnceLock<Vec<(&'static str, Vec<u8>)>> = std::sync::OnceLock::new();
+    FONTS.get_or_init(|| {
+        let directory = std::path::Path::new("/system/fonts");
+        ["HarmonyOS_Sans_SC.ttf", "HarmonyOS_Sans_TC.ttf", "HarmonyOS_Sans.ttf"]
+            .into_iter()
+            .filter_map(|name| {
+                let path = directory.join(name);
+                let read = || -> std::io::Result<Vec<u8>> {
+                    let mut bytes = Vec::new();
+                    std::fs::File::open(&path)?.take(32 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+                    if bytes.len() > 32 * 1024 * 1024 || ab_glyph::FontRef::try_from_slice(&bytes).is_err() {
+                        return Err(std::io::Error::other("invalid or oversized system font"));
+                    }
+                    Ok(bytes)
+                };
+                match read() {
+                    Ok(bytes) => Some((name, bytes)),
+                    Err(error) => {
+                        log::warn!("Cannot load {}: {error}", path.display());
+                        None
+                    }
+                }
+            })
+            .collect()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

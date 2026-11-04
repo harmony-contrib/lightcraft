@@ -30,6 +30,7 @@ impl LightcraftApp {
             session,
             ui: UiState::default(),
             services,
+            hooks: crate::HostHooks::default(),
             renderer: render::Renderer::default(),
             perf: Perf::default(),
             caches: Caches::default(),

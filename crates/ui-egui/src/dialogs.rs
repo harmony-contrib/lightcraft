@@ -141,7 +141,12 @@ pub fn show(app: &mut LightcraftApp, ctx: &egui::Context, blocked: bool) {
     let mut body_h = None;
     // before the window: drawing it closes a dropdown the click lands outside of
     let popup_was_open = egui::Popup::is_any_open(ctx);
-    let shown = egui::Window::new(crate::i18n::tr(&title))
+    let title = if matches!(dlg, Dialog::About) {
+        crate::i18n::tr(&title).replace("LightCraft", app.display_name())
+    } else {
+        crate::i18n::tr(&title).to_string()
+    };
+    let shown = egui::Window::new(&title)
         .id(window_id)
         .collapsible(false)
         .resizable(import)
@@ -272,7 +277,10 @@ fn title_bar_handle(ctx: &egui::Context, band: egui::Rect, dialog: egui::Rect) {
     for (i, (from, to)) in sides.into_iter().enumerate().filter(|(_, (from, to))| to - from > 1.0) {
         let part = egui::Rect::from_x_y_ranges(from..=to, band.y_range());
         egui::Area::new(egui::Id::unique("dialog-title-bar").with(i)).order(egui::Order::Foreground).fixed_pos(part.min).show(ctx, |ui| {
+            #[cfg(not(target_env = "ohos"))]
             craft_window::title_bar::empty_area(ui, part);
+            #[cfg(target_env = "ohos")]
+            let _ = ui;
         });
     }
 }
@@ -1885,12 +1893,18 @@ fn about_body(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, dlg: &mut 
         1 => crate::credits::contributors_ui(app, ui),
         2 => crate::credits::models_ui(ui),
         _ => {
-            ui.label(egui::RichText::new("LightCraft").font(t.semibold(20.0)).color(t.text));
+            ui.label(egui::RichText::new(app.display_name()).font(t.semibold(20.0)).color(t.text));
             ui.label(crate::i18n::tr_format!("Version {} — a clean-room, pure-Rust photo library and raw developer.", env!("CARGO_PKG_VERSION")));
             ui.label(crate::i18n::tr_format!(
                 "MIT OR Apache-2.0. Fonts: {} (OFL). Icons: original.",
                 crate::theme::font_credits(app.chinese_font.is_some())
             ));
+            if let Some(brand) = app.hooks.branding {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(48.0, 48.0), egui::Sense::hover());
+                brand.paint(ui.painter(), rect);
+                ui.label(brand.attribution);
+                return;
+            }
             ui.add_space(10.0);
             let r = crate::button::Button::new("Join the ArtCraft Discord")
                 .primary()

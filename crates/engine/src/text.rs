@@ -26,7 +26,10 @@ pub fn faces(craft: &'static [crate::fonts::CraftFont]) -> Vec<FontRef<'static>>
     let thai = crate::fonts::ui_fallback(craft, "Latn", "Regular")
         .into_iter()
         .filter(|f| f.covers("Thai") && !f.scripts.iter().any(|s| crate::fonts::is_cjk_script(s)));
-    std::iter::once(TEXT_FONT).chain(cjk.into_iter().chain(thai).map(|f| f.bytes)).filter_map(|bytes| FontRef::try_from_slice(bytes).ok()).collect()
+    let bytes = std::iter::once(TEXT_FONT).chain(cjk.into_iter().chain(thai).map(|f| f.bytes));
+    #[cfg(target_env = "ohos")]
+    let bytes = bytes.chain(crate::fonts::ohos_system_fonts().iter().map(|(_, bytes)| bytes.as_slice()));
+    bytes.filter_map(|bytes| FontRef::try_from_slice(bytes).ok()).collect()
 }
 
 /// Shape a whole grapheme in one cell. CJK uses vertical origins and forms; Latin stays upright.

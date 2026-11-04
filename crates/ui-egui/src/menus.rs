@@ -100,7 +100,11 @@ pub fn menu_entries(app: &LightcraftApp) -> Vec<MenuEntry> {
         .filter(|c| !c.3.is_empty())
         .map(|(id, label, sc, m)| MenuEntry {
             id: id.to_string(),
-            label: label.to_string(),
+            label: if *id == "app.about" && app.hooks.branding.is_some() {
+                crate::i18n::tr(label).replace("LightCraft", app.display_name())
+            } else {
+                label.to_string()
+            },
             menu: m.split('>').map(str::to_string).collect(),
             shortcut: crate::shortcuts::binding(&app.ui.settings.keymap, id, *sc).map(str::to_string),
             enabled: ui_enabled(app, id),

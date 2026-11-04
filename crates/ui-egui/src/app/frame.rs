@@ -320,11 +320,16 @@ impl LightcraftApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.window_title()));
     }
 
+    /// Name of this distribution, independent of the catalog format.
+    pub fn display_name(&self) -> &'static str {
+        self.hooks.branding.map_or("LightCraft", |brand| brand.name)
+    }
+
     /// "LightCraft — <library name>" (just "LightCraft" for a library that isn't saved).
     pub fn window_title(&self) -> String {
         match panels::settings::open_library_name(self) {
-            Some(name) => format!("LightCraft — {name}"),
-            None => "LightCraft".to_string(),
+            Some(name) => format!("{} — {name}", self.display_name()),
+            None => self.display_name().to_string(),
         }
     }
 
@@ -335,7 +340,7 @@ impl LightcraftApp {
     pub fn page_title(&self, unsaved: bool) -> String {
         let dot = if unsaved { " •" } else { "" };
         match self.session.active().and_then(|id| self.session.catalog.photo(id)) {
-            Some(p) => format!("{}{dot} — LightCraft", p.file_name),
+            Some(p) => format!("{}{dot} — {}", p.file_name, self.display_name()),
             None => format!("{}{dot}", self.window_title()),
         }
     }

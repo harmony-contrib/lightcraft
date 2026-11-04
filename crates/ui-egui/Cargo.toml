@@ -9,9 +9,13 @@ description = "LightCraft egui frontend (Lightroom-style UI); swappable — noth
 [lints]
 workspace = true
 
+[features]
+default = ["upstream-branding"]
+# Embedding hosts can omit upstream artwork.
+upstream-branding = []
+
 [dependencies]
 craft-ui = { workspace = true }
-craft-window = { workspace = true }
 lightcraft-geom = { workspace = true }
 lightcraft-meta = { workspace = true }
 lightcraft-color = { workspace = true }
@@ -27,6 +31,7 @@ egui = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
+png = { workspace = true }
 
 [dev-dependencies]
 # tests record why they skip (`cargo xtask ci` lists the skips)
@@ -46,5 +51,8 @@ lightcraft-merge = { workspace = true }
 serde_json = { workspace = true }
 toml = "1"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[target.'cfg(not(target_env = "ohos"))'.dependencies]
+craft-window = { workspace = true }
+
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_env = "ohos")))'.dependencies]
 craft-update = { workspace = true }

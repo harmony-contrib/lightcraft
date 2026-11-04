@@ -12,8 +12,11 @@ use crate::widgets::{icon_button, register};
 /// double-click acts as the system setting says. Made before the bar's widgets so they win the click.
 fn window_handle(ui: &mut egui::Ui, bar: Rect) {
     register(ui, "region:titlebar", bar);
-    let resp = craft_window::title_bar::empty_area(ui, bar);
-    crate::widgets::announce(&resp, crate::i18n::tr("Title bar"));
+    #[cfg(not(target_env = "ohos"))]
+    {
+        let resp = craft_window::title_bar::empty_area(ui, bar);
+        crate::widgets::announce(&resp, crate::i18n::tr("Title bar"));
+    }
 }
 
 /// Draw the top bar: the titlebar drag area, the in-window menus when there is no native menu
@@ -181,8 +184,11 @@ fn right_icons(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rec
         Some(sc) => format!("{} ({})", crate::i18n::tr("Import Photos…"), crate::menubar::shortcut_text(sc, mac)),
         None => crate::i18n::tr("Import Photos…").to_string(),
     };
+    let identity = app.hooks.branding.map_or(("discord", Icon::Chat, "Join the ArtCraft community on Discord", "app.discord"), |brand| {
+        ("about", Icon::Info, brand.name, "app.about")
+    });
     for (id, icon, tip, cmd) in [
-        ("discord", Icon::Chat, "Join the ArtCraft community on Discord", "app.discord"),
+        identity,
         ("cloud", Icon::Cloud, cloud_tip, ""),
         ("help", Icon::Help, "Keyboard shortcuts", "app.shortcuts"),
         ("share", Icon::Share, "Export", "dialog.export"),
@@ -204,7 +210,11 @@ fn right_icons(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &Tokens, full: Rec
         } else {
             t.icon
         };
-        paint(ui.painter(), r.shrink(5.0), icon, colour);
+        if let Some(brand) = app.hooks.branding.filter(|_| id == "about") {
+            brand.paint(ui.painter(), r.shrink(2.0));
+        } else {
+            paint(ui.painter(), r.shrink(5.0), icon, colour);
+        }
         if warn {
             let c = r.right_top() + vec2(-5.0, 6.0);
             ui.painter().circle_filled(c, 6.0, t.reject);
