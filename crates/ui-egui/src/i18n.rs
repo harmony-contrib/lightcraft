@@ -229,27 +229,28 @@ pub fn language() -> Locale {
 /// The craft framework's own words (its dialogs' titles and buttons, menus, tooltips, table headers, common actions)
 /// in LightCraft's language, for the whole window: the framework reads them from the `Host` the app gives each frame
 /// (`FrameInput::host`), through craft-i18n catalogs. These are LightCraft's own catalogs, keyed by English text as
-/// the framework asks for its words ([`framework_catalogs`]). One host per language, kept: a new host is a new
-/// generation to the framework, which builds every view again. English has none, so its words stay the framework's
-/// own as before.
-pub(crate) fn framework_host(language: Locale) -> Option<std::sync::Arc<craft::host::Host>> {
+/// the framework asks for its words ([`framework_catalogs`]). Cache each language and display name together
+/// so the framework sees the same generation each frame. English uses the framework's own words.
+pub(crate) fn framework_host(language: Locale, name: &'static str) -> std::sync::Arc<craft::host::Host> {
     use std::sync::{Arc, Mutex, PoisonError};
-    static HOSTS: Mutex<BTreeMap<Locale, Option<Arc<craft::host::Host>>>> = Mutex::new(BTreeMap::new());
-    if language.catalog().is_empty() {
-        return None;
-    }
+    static HOSTS: Mutex<BTreeMap<(Locale, &'static str), Arc<craft::host::Host>>> = Mutex::new(BTreeMap::new());
     let mut hosts = HOSTS.lock().unwrap_or_else(PoisonError::into_inner);
     hosts
-        .entry(language)
+        .entry((language, name))
         .or_insert_with(|| {
-            let (i18n, lang) = (framework_catalogs(), framework_lang(language)?);
-            let app = craft::host::AppInfo { id: "lightcraft", name: APP_NAME, version: env!("CARGO_PKG_VERSION") };
-            Some(Arc::new(craft::host::Host::builder(app).i18n(Arc::clone(i18n)).lang(lang).build()))
+            let app = craft::host::AppInfo { id: "lightcraft", name, version: env!("CARGO_PKG_VERSION") };
+            let mut builder = craft::host::Host::builder(app);
+            if !language.catalog().is_empty()
+                && let Some(lang) = framework_lang(language)
+            {
+                builder = builder.i18n(Arc::clone(framework_catalogs())).lang(lang);
+            }
+            Arc::new(builder.build())
         })
         .clone()
 }
 
-/// The application name the framework's `{app}` words stand for.
+/// The application name used in the source catalogs.
 const APP_NAME: &str = "LightCraft";
 
 /// `language` in [`framework_catalogs`].

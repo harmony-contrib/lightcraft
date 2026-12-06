@@ -84,7 +84,7 @@ pub fn helper_tools(has_ui: bool) -> Vec<Value> {
         tool(
             "command_list",
             "List commands",
-            "Every command (engine + UI when connected) with id, label, menu, shortcut, parameter doc and whether it is enabled now. Each id is also callable as tool `cmd_<id with . replaced by _>` or via command_run.",
+            "Every command (engine + UI when connected) with id, label, menu, shortcut, parameter doc and whether it is enabled now. Each id runs through command_run, and is also a tool `cmd_<id with . replaced by _>` when the server lists command tools.",
             json!({
                 "filter": {"type": "string", "description": "Only commands whose id or label contains this text (case-insensitive)"},
                 "enabled_only": {"type": "boolean", "description": "Only commands that are enabled now"}
@@ -190,7 +190,7 @@ pub fn helper_tools(has_ui: bool) -> Vec<Value> {
         tool(
             "apply_preset",
             "Apply preset",
-            "Apply a develop preset (ids from cmd_presets_list) to the selection or `ids`, at `amount` percent (0..200, default 100).",
+            "Apply a develop preset (ids from the presets.list command) to the selection or `ids`, at `amount` percent (0..200, default 100).",
             json!({"preset": {"type": "string", "description": "Preset id"}, "amount": {"type": "number"}, "ids": ids_schema("Photo ids (default: selection)")}),
             &["preset"],
         ),
@@ -323,6 +323,9 @@ pub fn helper_tools(has_ui: bool) -> Vec<Value> {
             ),
         ]);
     }
+    // where the agent opens and saves files (the same tool in every Craft app)
+    #[cfg(not(target_arch = "wasm32"))]
+    v.push(tool(craft_control::agents::FOLDERS_TOOL, "Agent folders", craft_control::agents::FOLDERS_TOOL_DESCRIPTION, json!({}), &[]));
     for t in &mut v {
         if let Some(schema) = t["name"].as_str().and_then(output_schema) {
             t["outputSchema"] = schema;
@@ -804,6 +807,8 @@ pub fn call_tool(b: &mut dyn Backend, name: &str, args: &Value) -> ToolResult {
         return ToolResult::from(exec(b, &rest.replace('_', "."), args.clone()));
     }
     match name {
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_control::agents::FOLDERS_TOOL => ToolResult::json(b.agent_folders()),
         "command_list" => {
             let filter = s("filter").unwrap_or("").to_lowercase();
             let enabled_only = args.get("enabled_only").and_then(Value::as_bool).unwrap_or(false);

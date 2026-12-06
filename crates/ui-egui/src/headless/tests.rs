@@ -272,7 +272,7 @@ fn a_headless_capture_draws_with_the_windows_own_theme_and_language() {
     let window = craft::ui::runtime::env::Env::of_root(&main);
     let capture = craft::ui::runtime::env::Env::of_root(&shadow.ctx);
     assert_eq!(capture.view().mode(), window.view().mode(), "the capture draws the framework's controls in the window's mode");
-    let french = crate::i18n::framework_host(crate::i18n::Locale::Fr).expect("French has the framework's words");
+    let french = crate::i18n::framework_host(crate::i18n::Locale::Fr, h.app.display_name());
     let host = capture.view().host().expect("the capture gives the framework the window's words");
     assert!(std::sync::Arc::ptr_eq(host, &french), "the capture draws the framework's words in the window's language");
 }

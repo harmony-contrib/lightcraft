@@ -1628,9 +1628,12 @@ fn framework_words_follow_the_language() {
         assert_eq!(i18n.t(lang, "Settings"), language.tr("Settings"));
         assert_eq!(i18n.t(lang, "no catalog has this text"), "no catalog has this text");
         // one host per language: the framework sees the same generation every frame
-        let host = framework_host(language).expect("a translated language has a host");
-        assert!(std::sync::Arc::ptr_eq(&host, &framework_host(language).expect("again")));
+        let host = framework_host(language, APP_NAME);
+        assert!(std::sync::Arc::ptr_eq(&host, &framework_host(language, APP_NAME)));
         assert_eq!(host.lang(), lang);
+        assert_eq!(framework_host(language, "Lutrune").app().name, "Lutrune");
     }
-    assert!(framework_host(Locale::En).is_none(), "English keeps the framework's own words");
+    let english = framework_host(Locale::En, "Lutrune");
+    assert!(english.i18n().is_none(), "English keeps the framework's own words");
+    assert_eq!(english.app().name, "Lutrune");
 }
