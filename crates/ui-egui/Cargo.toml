@@ -15,7 +15,7 @@ default = ["upstream-branding"]
 upstream-branding = []
 
 [dependencies]
-craft-ui = { workspace = true }
+craft = { workspace = true }
 lightcraft-geom = { workspace = true }
 lightcraft-meta = { workspace = true }
 lightcraft-color = { workspace = true }
@@ -28,12 +28,15 @@ lightcraft-engine = { workspace = true }
 lightcraft-slideshow = { workspace = true }
 lightcraft-preview = { workspace = true }
 egui = { workspace = true }
+egui_extras = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
 png = { workspace = true }
 
 [dev-dependencies]
+# `ScreenshotSlot::detached` stands in for the renderer in the screenshot lifecycle tests
+craft = { workspace = true, features = ["screen-testing"] }
 # tests record why they skip (`cargo xtask ci` lists the skips)
 lightcraft-testkit = { workspace = true }
 # The model-setup tests install and resume a real denoise model. Without this the engine's
@@ -46,6 +49,9 @@ lightcraft-denoise = { workspace = true, features = ["runtime"] }
 lightcraft-codecs = { workspace = true }
 lightcraft-faces = { workspace = true }
 lightcraft-merge = { workspace = true }
+# a device for the GPU-resident view test (`render.rs`): the render device (`shared_device`)
+lightcraft-gpu = { workspace = true, features = ["test-support"] }
+pollster = { workspace = true }
 
 [build-dependencies]
 serde_json = { workspace = true }

@@ -15,6 +15,19 @@ pub struct HostHooks {
     pub branding: Option<Branding>,
 }
 
+impl craft::ui::contract::MemoProps for Branding {
+    fn key(&self, key: &mut craft::ui::contract::MemoKey) {
+        // The glyph only paints these immutable PNG bytes.
+        self.icon_key().key(key);
+    }
+}
+
+impl craft::ui::primitives::Glyph for Branding {
+    fn paint(&self, painter: &egui::Painter, _: &craft::ui::style::UiTokens, rect: egui::Rect, _: egui::Color32, _: bool) {
+        (*self).paint(painter, rect);
+    }
+}
+
 impl Branding {
     fn icon_key(self) -> egui::Id {
         egui::Id::unique(("lightcraft-host-brand", self.icon_png.as_ptr(), self.icon_png.len()))
@@ -73,36 +86,56 @@ fn decode_icon(bytes: &[u8]) -> Option<egui::ColorImage> {
 mod tests {
     use super::*;
 
+    fn test_icon() -> &'static [u8] {
+        static PNG: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        PNG.get_or_init(|| {
+            let mut bytes = Vec::new();
+            {
+                let mut encoder = png::Encoder::new(&mut bytes, 2, 1);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.set_depth(png::BitDepth::Eight);
+                encoder.write_header().unwrap().write_image_data(&[255, 0, 0, 255, 0, 255, 0, 128]).unwrap();
+            }
+            bytes
+        })
+    }
+
     #[test]
     fn host_identity_controls_titles_and_about() {
         let mut app = crate::LightcraftApp::new(lightcraft_engine::Session::new(), crate::Services::default());
         assert_eq!(app.display_name(), "LightCraft");
         assert_eq!(app.window_title(), "LightCraft");
-        app.hooks.branding = Some(Branding { name: "Lutrune", icon_png: &[], attribution: "Powered by LightCraft" });
+        let brand = Branding { name: "Lutrune", icon_png: test_icon(), attribution: "Powered by LightCraft" };
+        app.hooks.branding = Some(brand);
         assert_eq!(app.display_name(), "Lutrune");
         assert_eq!(app.window_title(), "Lutrune");
         assert_eq!(app.page_title(true), "Lutrune •");
         app.run("app.about", serde_json::json!({})).unwrap();
-        let mut host = crate::headless::Headless::new(app, [1200.0, 800.0], 1.0);
-        for _ in 0..3 {
-            host.step();
+        // Start with the fresh context eframe gives the host. Forward the same three hooks as
+        // Lutrune, without the framework installation the regular headless driver performs.
+        let mut view = crate::headless::HeadlessView::new();
+        view.ctx = egui::Context::default();
+        for frame in 0..5 {
+            let mut raw = crate::headless::HeadlessView::raw_input(egui::vec2(1200.0, 800.0), 1.0, f64::from(frame) / 60.0, vec![]);
+            app.raw_input_hook(&view.ctx, &mut raw);
+            view.run(raw, |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            });
         }
-        let text = host.painted_text().join("\n");
+        let text = view.painted_text().join("\n");
         assert!(text.contains("Lutrune"), "{text}");
         assert!(text.contains("Powered by LightCraft"), "{text}");
         assert!(!text.contains("Join the ArtCraft Discord"), "{text}");
+        let texture = view.ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(brand.icon_key())).flatten().unwrap();
+        let icons =
+            view.painted_shapes().into_iter().filter(|shape| matches!(shape, egui::Shape::Mesh(mesh) if mesh.texture_id == texture.id())).count();
+        assert_eq!(icons, 2, "the top bar and About both paint the host PNG");
     }
 
     #[test]
     fn png_icon_preserves_colour_and_alpha_and_rejects_oversized_images() {
-        let mut bytes = Vec::new();
-        {
-            let mut encoder = png::Encoder::new(&mut bytes, 2, 1);
-            encoder.set_color(png::ColorType::Rgba);
-            encoder.set_depth(png::BitDepth::Eight);
-            encoder.write_header().unwrap().write_image_data(&[255, 0, 0, 255, 0, 255, 0, 128]).unwrap();
-        }
-        let image = decode_icon(&bytes).unwrap();
+        let image = decode_icon(test_icon()).unwrap();
         assert_eq!(image.size, [2, 1]);
         assert_eq!(image.pixels, [egui::Color32::RED, egui::Color32::from_rgba_unmultiplied(0, 255, 0, 128)]);
         let mut bytes = Vec::new();
