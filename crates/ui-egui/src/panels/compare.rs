@@ -624,7 +624,7 @@ pub fn show_survey(app: &mut LightcraftApp, ui: &mut egui::Ui) {
         }
         if resp.double_clicked() {
             let _ = app.run("library.select", json!({"ids": [id.0]}));
-            app.ui.view = ViewMode::Detail;
+            app.show_view(ViewMode::Detail);
         }
         // remove from the survey (deselect) on hover; the × stays while the pointer is on it, where
         // the tile has lost its hover to the × (tied to `hovered()`, it vanished before a click landed)
@@ -675,7 +675,7 @@ pub fn show_reference(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     super::detail::host::context_menu(ui, &lresp, crate::i18n::tr("Reference"), |ui| {
         if compare_action(ui, "compare:clearReference", "Clear Reference") {
             app.ui.reference = None;
-            app.ui.view = ViewMode::Detail;
+            app.show_view(ViewMode::Detail);
         }
     });
     let mid = area.center().x;

@@ -278,9 +278,19 @@ impl LightcraftApp {
         crate::state::NavEntry { view: self.ui.view, photo: self.session.active() }
     }
 
+    /// Shows `view` from a panel interaction (not a command, so [`Self::run_typed`]'s own
+    /// recording does not see it), recording the place in the navigation history.
+    pub(crate) fn show_view(&mut self, view: crate::state::ViewMode) {
+        let before = self.nav_entry();
+        self.ui.view = view;
+        let after = self.nav_entry();
+        if after != before {
+            self.ui.nav.record_transition(before, after);
+        }
+    }
+
     /// Moves the UI to a recorded navigation place ([`crate::state::NavigationHistory`]).
     pub(crate) fn apply_nav(&mut self, entry: crate::state::NavEntry) -> Result<(), String> {
-        self.ui.view = entry.view;
         if let Some(photo) = entry.photo
             && self.session.active() != Some(photo)
         {
@@ -288,6 +298,7 @@ impl LightcraftApp {
             self.cancel_brush_gesture();
             self.session.execute("library.select", &serde_json::json!({"ids": [photo]})).map_err(|e| e.to_string())?;
         }
+        self.ui.view = entry.view;
         Ok(())
     }
 
