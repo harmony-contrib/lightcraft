@@ -604,6 +604,7 @@ fn ui_commands_2(app: &mut LightcraftApp, ctx: &egui::Context, id: &str, p: &Val
             Ok(json!({"autoAdvance": app.ui.auto_advance}))
         }
         "view.back" => view_back_command(app, ctx),
+        "view.forward" => view_forward_command(app),
         "view.slideshow" => {
             // the photos in view, full screen, with the playback settings (see panels::slideshow)
             let now = app.tick_now();
@@ -1799,8 +1800,13 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
     } else if app.ui.view == ViewMode::People && app.ui.person_page.is_some() {
         app.ui.person_page = None;
     } else if matches!(app.ui.view, ViewMode::Compare | ViewMode::Survey | ViewMode::Reference) {
+        // Detail is where Back has always gone from these views; stepping the navigation cursor
+        // back keeps the place just left reachable with Forward.
+        let _ = app.ui.nav.go_back();
         app.ui.view = ViewMode::Detail;
     } else if app.ui.view == ViewMode::Detail {
+        // The place just left stays reachable with Forward; where Back goes itself is unchanged.
+        let _ = app.ui.nav.go_back();
         // a photo opened from a person's page (or the unnamed faces) goes back there, any other to the grid
         match app.ui.person_from.take() {
             Some((name, photo)) if app.session.active().is_some_and(|a| a.0 == photo) => {
@@ -1811,6 +1817,17 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
         }
     }
     Ok(Value::Null)
+}
+
+/// The `view.forward` command: to the place the last Back left.
+fn view_forward_command(app: &mut LightcraftApp) -> Result<Value, String> {
+    match app.ui.nav.go_forward() {
+        Some(entry) => {
+            app.apply_nav(entry)?;
+            Ok(json!({"view": entry.view}))
+        }
+        None => Ok(Value::Null),
+    }
 }
 
 /// The `view.viewOptions` command.
