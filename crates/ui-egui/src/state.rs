@@ -94,6 +94,12 @@ impl NavigationHistory {
         self.cursor += 1;
         self.current()
     }
+
+    /// The place Forward would reach, without moving the cursor: the caller applies it first, so
+    /// a failed step leaves the cursor where it was.
+    pub fn next_forward(&self) -> Option<NavEntry> {
+        self.entries.get(self.cursor + 1).copied()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

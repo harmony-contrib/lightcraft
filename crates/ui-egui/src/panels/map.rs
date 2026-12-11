@@ -570,7 +570,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     }
     if let Some(id) = double_clicked_photo {
         let _ = app.run("library.select", json!({"ids": [id.0]}));
-        app.ui.view = ViewMode::Detail;
+        app.show_view(ViewMode::Detail);
     }
     pin_menu(app, &canvas_response, &clusters, local, &mut map_ui);
     if let Some(d) = map_ui.pin_drag {
@@ -1413,7 +1413,7 @@ fn render_loupe_popover(app: &mut LightcraftApp, ui: &mut egui::Ui, pin_pos: Pos
 
     let Some(ph) = app.session.catalog.photo(photo_id) else { return };
     let mut card_ui = ui.new_child(egui::UiBuilder::new().max_rect(card_rect));
-
+    let mut open_detail = false;
     card_ui.vertical(|ui| {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
@@ -1439,10 +1439,13 @@ fn render_loupe_popover(app: &mut LightcraftApp, ui: &mut egui::Ui, pin_pos: Pos
         ui.horizontal(|ui| {
             ui.add_space(8.0);
             if ui.button(crate::i18n::tr("Open in Detail")).clicked() {
-                app.ui.view = ViewMode::Detail;
+                open_detail = true;
             }
         });
     });
+    if open_detail {
+        app.show_view(ViewMode::Detail);
+    }
 }
 
 /// `center` moved by `delta` screen pixels at `zoom` (longitude wraps, latitude stops at the map's edge).

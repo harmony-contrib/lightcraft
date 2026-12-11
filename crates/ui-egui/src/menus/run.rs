@@ -1821,13 +1821,11 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
 
 /// The `view.forward` command: to the place the last Back left.
 fn view_forward_command(app: &mut LightcraftApp) -> Result<Value, String> {
-    match app.ui.nav.go_forward() {
-        Some(entry) => {
-            app.apply_nav(entry)?;
-            Ok(json!({"view": entry.view}))
-        }
-        None => Ok(Value::Null),
-    }
+    // Apply the place first: if selecting its photo fails, Forward stays available.
+    let Some(entry) = app.ui.nav.next_forward() else { return Ok(Value::Null) };
+    app.apply_nav(entry)?;
+    app.ui.nav.go_forward();
+    Ok(json!({"view": entry.view}))
 }
 
 /// The `view.viewOptions` command.

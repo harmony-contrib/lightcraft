@@ -110,7 +110,7 @@ fn switch_library(app: &mut LightcraftApp, path: &str) -> Result<Value, String> 
     // left (ids are per library)
     app.ui.map.library_changed();
     if app.ui.view == crate::state::ViewMode::Reference {
-        app.ui.view = crate::state::ViewMode::PhotoGrid;
+        app.show_view(crate::state::ViewMode::PhotoGrid);
     }
     app.ui.settings.library_path = path.clone();
     if let Some(prev) = previous.filter(|p| p != &path && !app.ui.settings.recent_libraries.contains(p)) {
