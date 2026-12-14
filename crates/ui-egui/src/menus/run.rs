@@ -1800,11 +1800,12 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
     } else if app.ui.view == ViewMode::People && app.ui.person_page.is_some() {
         app.ui.person_page = None;
     } else if matches!(app.ui.view, ViewMode::Compare | ViewMode::Survey | ViewMode::Reference) {
-        // Detail is where Back has always gone from these views. Apply the recorded place instead
-        // of setting a view beside a cursor stepped somewhere else: a hardcoded view could leave
-        // the cursor on a different place, so Forward would skip the place just left.
+        // Detail is where Back has always gone from these views. Apply the recorded view (not the
+        // recorded photo) so Forward reaches the place just left: these auxiliary views can be
+        // entered beside the active photo, so taking the recorded photo would change the photo
+        // being edited — leaving the reference, for one, must keep it.
         match app.ui.nav.go_back() {
-            Some(entry) => app.apply_nav(entry)?,
+            Some(entry) => app.ui.view = entry.view,
             None => app.ui.view = ViewMode::Detail,
         }
     } else if app.ui.view == ViewMode::Detail {
