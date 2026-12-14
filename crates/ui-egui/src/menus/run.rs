@@ -1809,16 +1809,17 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
             None => app.ui.view = ViewMode::Detail,
         }
     } else if app.ui.view == ViewMode::Detail {
+        // The place just left stays reachable with Forward; where Back goes itself is unchanged.
+        let _ = app.ui.nav.go_back();
         // a photo opened from a person's page (or the unnamed faces) goes back there, any other to
-        // the grid. The recorded place is what Back shows, so Forward reaches this Detail again.
-        let person = app.ui.person_from.take().filter(|(_, photo)| app.session.active().is_some_and(|a| a.0 == *photo));
-        match app.ui.nav.go_back() {
-            Some(entry) => app.apply_nav(entry)?,
-            None => app.ui.view = if person.is_some() { ViewMode::People } else { ViewMode::PhotoGrid },
-        }
-        // The person's page names the person; the recorded place carries only the view and photo.
-        if let Some((name, _)) = person {
-            app.ui.person_page = name;
+        // the grid. Not the recorded place: a photo reached by a command must still go to the grid
+        // even when a person's page was the last view.
+        match app.ui.person_from.take() {
+            Some((name, photo)) if app.session.active().is_some_and(|a| a.0 == photo) => {
+                app.ui.view = ViewMode::People;
+                app.ui.person_page = name;
+            }
+            _ => app.ui.view = ViewMode::PhotoGrid,
         }
     }
     Ok(Value::Null)
