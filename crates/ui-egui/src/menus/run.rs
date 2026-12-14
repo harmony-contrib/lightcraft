@@ -1800,20 +1800,24 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
     } else if app.ui.view == ViewMode::People && app.ui.person_page.is_some() {
         app.ui.person_page = None;
     } else if matches!(app.ui.view, ViewMode::Compare | ViewMode::Survey | ViewMode::Reference) {
-        // Detail is where Back has always gone from these views; stepping the navigation cursor
-        // back keeps the place just left reachable with Forward.
-        let _ = app.ui.nav.go_back();
-        app.ui.view = ViewMode::Detail;
+        // Detail is where Back has always gone from these views. Apply the recorded place instead
+        // of setting a view beside a cursor stepped somewhere else: a hardcoded view could leave
+        // the cursor on a different place, so Forward would skip the place just left.
+        match app.ui.nav.go_back() {
+            Some(entry) => app.apply_nav(entry)?,
+            None => app.ui.view = ViewMode::Detail,
+        }
     } else if app.ui.view == ViewMode::Detail {
-        // The place just left stays reachable with Forward; where Back goes itself is unchanged.
-        let _ = app.ui.nav.go_back();
-        // a photo opened from a person's page (or the unnamed faces) goes back there, any other to the grid
-        match app.ui.person_from.take() {
-            Some((name, photo)) if app.session.active().is_some_and(|a| a.0 == photo) => {
-                app.ui.view = ViewMode::People;
-                app.ui.person_page = name;
-            }
-            _ => app.ui.view = ViewMode::PhotoGrid,
+        // a photo opened from a person's page (or the unnamed faces) goes back there, any other to
+        // the grid. The recorded place is what Back shows, so Forward reaches this Detail again.
+        let person = app.ui.person_from.take().filter(|(_, photo)| app.session.active().is_some_and(|a| a.0 == *photo));
+        match app.ui.nav.go_back() {
+            Some(entry) => app.apply_nav(entry)?,
+            None => app.ui.view = if person.is_some() { ViewMode::People } else { ViewMode::PhotoGrid },
+        }
+        // The person's page names the person; the recorded place carries only the view and photo.
+        if let Some((name, _)) = person {
+            app.ui.person_page = name;
         }
     }
     Ok(Value::Null)
