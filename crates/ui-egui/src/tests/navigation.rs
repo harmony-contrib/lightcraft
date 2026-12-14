@@ -73,3 +73,27 @@ fn back_from_compare_applies_the_recorded_place_for_forward() {
     run(&mut h, "view.forward");
     assert_eq!(h.app.ui.view, ViewMode::Compare, "Forward returns to Compare");
 }
+
+/// Compare entered straight from the grid or Survey goes Back to that view, not a hardcoded
+/// Detail, and Forward reaches Compare again. Entering from Detail (the test above) could pass
+/// with a hardcoded Detail, so this covers the views that expose the difference.
+#[test]
+fn back_from_compare_returns_to_the_view_it_was_entered_from() {
+    for (enter, original) in [("view.photoGrid", ViewMode::PhotoGrid), ("view.survey", ViewMode::Survey)] {
+        let mut h = demo();
+        h.settle(SETTLE);
+        run(&mut h, enter);
+        assert_eq!(h.app.ui.view, original, "{enter} is on show");
+
+        run(&mut h, "view.compare");
+        assert_eq!(h.app.ui.view, ViewMode::Compare);
+        assert!(h.app.ui.nav.can_back(), "Compare can go back to {enter}");
+
+        run(&mut h, "view.back");
+        assert_eq!(h.app.ui.view, original, "Back from Compare returns to {enter}, not a hardcoded Detail");
+        assert!(h.app.ui.nav.can_forward(), "the place just left is reachable forward");
+
+        run(&mut h, "view.forward");
+        assert_eq!(h.app.ui.view, ViewMode::Compare, "Forward returns to Compare after Back to {enter}");
+    }
+}
