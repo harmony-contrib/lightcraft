@@ -77,6 +77,17 @@ impl NavigationHistory {
         self.record(to);
     }
 
+    /// Records Back leaving `left` for `landing` when no place was recorded before it: `landing`
+    /// is on show and Forward reaches `left`, dropping any branch Forward would have reached.
+    pub fn record_leave(&mut self, left: NavEntry, landing: NavEntry) {
+        self.entries.truncate(self.cursor);
+        self.entries.push(landing);
+        self.cursor = self.entries.len() - 1;
+        if left != landing {
+            self.entries.push(left);
+        }
+    }
+
     /// Steps back and returns the place now on show; `None` when there is none.
     pub fn go_back(&mut self) -> Option<NavEntry> {
         if !self.can_back() {

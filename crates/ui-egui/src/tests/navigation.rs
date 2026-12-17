@@ -58,6 +58,29 @@ fn the_forward_button_and_command_return_to_the_place_back_left() {
     assert_eq!(h.app.ui.view, ViewMode::Detail, "Forward returns to the place Back just left");
 }
 
+/// A launch can open straight into Detail with no navigation recorded yet: Back from there still
+/// leaves the Detail reachable with Forward, on the same photo (#8).
+#[test]
+fn back_from_a_launch_in_detail_enables_forward() {
+    let services = crate::Services { png: None, ..Default::default() };
+    let mut app = LightcraftApp::new(lightcraft_engine::Session::with_demo(), services);
+    app.ui.view = ViewMode::Detail;
+    app.ui.nav = Default::default();
+    let mut h = Headless::new(app, [1300.0, 900.0], 1.0);
+    h.settle(SETTLE);
+    let photo = h.app.session.active();
+    assert!(!h.app.ui.nav.can_forward(), "nothing recorded yet");
+
+    run(&mut h, "view.back");
+    assert_eq!(h.app.ui.view, ViewMode::PhotoGrid, "Back leaves Detail for the grid");
+    assert!(h.app.ui.nav.can_forward(), "Forward returns to the Detail Back left");
+    assert!(h.app.widgets.iter().any(|(w, _)| w == "icon:forward"), "the topbar Forward button is on screen");
+
+    click(&mut h, "icon:forward");
+    assert_eq!(h.app.ui.view, ViewMode::Detail, "Forward returns to the Detail it left");
+    assert_eq!(h.app.session.active(), photo, "on the photo it left");
+}
+
 /// Back from a view that steps its own cursor (Compare) applies the recorded place, so Forward
 /// reaches that view again rather than a view hardcoded beside the cursor.
 #[test]
