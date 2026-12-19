@@ -737,6 +737,8 @@ impl LightcraftApp {
     /// passed first (the host exits anyway). The app renders nothing afterwards.
     pub fn shutdown(&mut self, timeout: std::time::Duration) -> bool {
         lightcraft_engine::gpu::begin_shutdown();
+        #[cfg(all(not(target_arch = "wasm32"), target_env = "ohos"))]
+        let timeout = timeout.min(OHOS_EXIT_WAIT);
         #[cfg(not(target_arch = "wasm32"))]
         let t0 = std::time::Instant::now();
         let stopped = self.renderer.shutdown(timeout);
@@ -748,8 +750,12 @@ impl LightcraftApp {
         // teardown until it leaves, then crashes there (issue #620: a quit while a slow device
         // start-up was still loading the driver). So it gets the time it needs, past `timeout`
         // (bounded), as dropping the app gives it when the process ends without this.
+        #[cfg(all(not(target_arch = "wasm32"), target_env = "ohos"))]
+        let warm_up_wait = OHOS_EXIT_WAIT.saturating_sub(t0.elapsed());
+        #[cfg(all(not(target_arch = "wasm32"), not(target_env = "ohos")))]
+        let warm_up_wait = WARM_UP_EXIT_WAIT;
         #[cfg(not(target_arch = "wasm32"))]
-        let idle = lightcraft_engine::gpu::wait_warm_up(WARM_UP_EXIT_WAIT) && idle;
+        let idle = lightcraft_engine::gpu::wait_warm_up(warm_up_wait) && idle;
         stopped && idle
     }
 
@@ -868,7 +874,12 @@ impl Drop for LightcraftApp {
 /// How long ending the process waits for a device warm-up still inside the driver
 /// ([`LightcraftApp::shutdown`], and dropping the app without it).
 #[cfg(not(target_arch = "wasm32"))]
-const WARM_UP_EXIT_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+const WARM_UP_EXIT_WAIT: std::time::Duration = std::time::Duration::from_secs(if cfg!(target_env = "ohos") { 1 } else { 30 });
+
+/// The longest quitting waits for renders and GPU work on OpenHarmony, whatever the host asks for:
+/// the ability must not hang at exit behind a driver call that never returns.
+#[cfg(not(target_arch = "wasm32"))]
+const OHOS_EXIT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// "Found 3 faces in 2 photos" for a `faces.detect` result.
 pub(crate) fn detect_summary(v: &Value) -> String {
