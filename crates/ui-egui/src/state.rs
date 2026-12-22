@@ -20,6 +20,99 @@ pub use view::{
     ToolOverlay, ViewMode, Zoom,
 };
 
+/// One place navigation landed: the view and the photo on show then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NavEntry {
+    pub view: ViewMode,
+    pub photo: Option<lightcraft_catalog::PhotoId>,
+}
+
+/// The places navigation moved through, with the one on show (the cursor): Back steps to the
+/// place before it and Forward to the one after, and a new navigation drops the places Forward
+/// would have reached. Kept for the session only; a launch starts on its startup view.
+#[derive(Clone, Debug, Default)]
+pub struct NavigationHistory {
+    entries: Vec<NavEntry>,
+    cursor: usize,
+}
+
+impl NavigationHistory {
+    pub fn current(&self) -> Option<NavEntry> {
+        self.entries.get(self.cursor).copied()
+    }
+
+    /// There is a place to go back to.
+    pub fn can_back(&self) -> bool {
+        self.cursor > 0
+    }
+
+    /// There is a place to go forward to: one the cursor was moved back past.
+    pub fn can_forward(&self) -> bool {
+        self.cursor + 1 < self.entries.len()
+    }
+
+    /// Records the place just landed on, dropping the places Forward would have reached. A repeat
+    /// of the place on show changes nothing.
+    pub fn record(&mut self, entry: NavEntry) {
+        if self.entries.is_empty() {
+            self.entries.push(entry);
+            self.cursor = 0;
+            return;
+        }
+        if self.current() == Some(entry) {
+            return;
+        }
+        self.entries.truncate(self.cursor + 1);
+        self.entries.push(entry);
+        self.cursor = self.entries.len() - 1;
+    }
+
+    /// Records the first navigation, from `from` to `to`: `from` is kept as the place Back returns
+    /// to when nothing was recorded before.
+    pub fn record_transition(&mut self, from: NavEntry, to: NavEntry) {
+        if self.entries.is_empty() && from != to {
+            self.entries.push(from);
+            self.cursor = 0;
+        }
+        self.record(to);
+    }
+
+    /// Records Back leaving `left` for `landing` when no place was recorded before it: `landing`
+    /// is on show and Forward reaches `left`, dropping any branch Forward would have reached.
+    pub fn record_leave(&mut self, left: NavEntry, landing: NavEntry) {
+        self.entries.truncate(self.cursor);
+        self.entries.push(landing);
+        self.cursor = self.entries.len() - 1;
+        if left != landing {
+            self.entries.push(left);
+        }
+    }
+
+    /// Steps back and returns the place now on show; `None` when there is none.
+    pub fn go_back(&mut self) -> Option<NavEntry> {
+        if !self.can_back() {
+            return None;
+        }
+        self.cursor -= 1;
+        self.current()
+    }
+
+    /// Steps forward and returns the place now on show; `None` when there is none.
+    pub fn go_forward(&mut self) -> Option<NavEntry> {
+        if !self.can_forward() {
+            return None;
+        }
+        self.cursor += 1;
+        self.current()
+    }
+
+    /// The place Forward would reach, without moving the cursor: the caller applies it first, so
+    /// a failed step leaves the cursor where it was.
+    pub fn next_forward(&self) -> Option<NavEntry> {
+        self.entries.get(self.cursor + 1).copied()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UiState {
@@ -44,6 +137,9 @@ pub struct UiState {
     #[serde(skip)]
     pub frame_rate: bool,
     pub view: ViewMode,
+    /// The views navigation moved through this session (Back and Forward); not saved.
+    #[serde(skip)]
+    pub nav: NavigationHistory,
     pub left_panel: bool,
     pub right: RightPanel,
     /// The right panel F8 (`view.rightPanel`) hid, which the next F8 shows again.
@@ -559,6 +655,7 @@ impl Default for UiState {
             frame_rate: std::env::var("LIGHTCRAFT_FPS").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true" | "yes")),
             luminance_map_restore: None,
             view: ViewMode::Detail,
+            nav: NavigationHistory::default(),
             left_panel: false,
             left_width: LEFT_WIDTH.default,
             right_width: RIGHT_WIDTH.default,
@@ -923,5 +1020,43 @@ impl egui::DroppedFile for InjectedDrop {
     #[cfg(target_arch = "wasm32")]
     fn bytes_async(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + '_>> {
         Box::pin(async { Err("the web build has no files to read".to_string()) })
+    }
+}
+
+#[cfg(test)]
+mod navigation_history_tests {
+    use super::{NavEntry, NavigationHistory, ViewMode};
+    use lightcraft_catalog::PhotoId;
+
+    const GRID: NavEntry = NavEntry { view: ViewMode::PhotoGrid, photo: None };
+    const FIRST: NavEntry = NavEntry { view: ViewMode::Detail, photo: Some(PhotoId(7)) };
+    const SECOND: NavEntry = NavEntry { view: ViewMode::Detail, photo: Some(PhotoId(8)) };
+
+    #[test]
+    fn forward_enabled_after_back_navigation() {
+        let mut nav = NavigationHistory::default();
+        // Opening the first photo from the grid records where navigation came from.
+        nav.record_transition(GRID, FIRST);
+        assert!(nav.can_back(), "Back returns to the grid the first photo was opened from");
+        assert!(!nav.can_forward(), "the first place is the last: nothing after it");
+
+        // A second place, then Back: the place just left can be reached forward.
+        nav.record(SECOND);
+        assert_eq!(nav.go_back(), Some(FIRST));
+        assert!(nav.can_forward(), "after going back, Forward reaches the place left");
+        assert!(nav.can_back(), "the grid is still before it");
+
+        // At the end forward holds nothing; stepping to the grid leaves the rest reachable.
+        assert_eq!(nav.go_forward(), Some(SECOND));
+        assert!(!nav.can_forward(), "at the last place there is no Forward");
+        assert_eq!(nav.go_back(), Some(FIRST));
+        assert_eq!(nav.go_back(), Some(GRID));
+        assert!(!nav.can_back());
+
+        // A new navigation from the grid drops the branches Forward would have reached.
+        nav.record(SECOND);
+        assert!(!nav.can_forward(), "a new navigation cuts the forward branch");
+        assert!(nav.can_back());
+        assert_eq!(nav.current(), Some(SECOND));
     }
 }

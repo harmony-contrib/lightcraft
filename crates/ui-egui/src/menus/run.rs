@@ -604,6 +604,7 @@ fn ui_commands_2(app: &mut LightcraftApp, ctx: &egui::Context, id: &str, p: &Val
             Ok(json!({"autoAdvance": app.ui.auto_advance}))
         }
         "view.back" => view_back_command(app, ctx),
+        "view.forward" => view_forward_command(app),
         "view.slideshow" => {
             // the photos in view, full screen, with the playback settings (see panels::slideshow)
             let now = app.tick_now();
@@ -1799,18 +1800,44 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
     } else if app.ui.view == ViewMode::People && app.ui.person_page.is_some() {
         app.ui.person_page = None;
     } else if matches!(app.ui.view, ViewMode::Compare | ViewMode::Survey | ViewMode::Reference) {
-        app.ui.view = ViewMode::Detail;
-    } else if app.ui.view == ViewMode::Detail {
-        // a photo opened from a person's page (or the unnamed faces) goes back there, any other to the grid
-        match app.ui.person_from.take() {
-            Some((name, photo)) if app.session.active().is_some_and(|a| a.0 == photo) => {
-                app.ui.view = ViewMode::People;
-                app.ui.person_page = name;
-            }
-            _ => app.ui.view = ViewMode::PhotoGrid,
+        // Detail is where Back has always gone from these views. Apply the recorded view (not the
+        // recorded photo) so Forward reaches the place just left: these auxiliary views can be
+        // entered beside the active photo, so taking the recorded photo would change the photo
+        // being edited — leaving the reference, for one, must keep it.
+        match app.ui.nav.go_back() {
+            Some(entry) => app.ui.view = entry.view,
+            None => app.ui.view = ViewMode::Detail,
         }
+    } else if app.ui.view == ViewMode::Detail {
+        let left = app.nav_entry();
+        // a photo opened from a person's page (or the unnamed faces) goes back there, any other to
+        // the grid. Not the recorded place: a photo reached by a command must still go to the grid
+        // even when a person's page was the last view.
+        let landing = match app.ui.person_from.take() {
+            Some((name, photo)) if app.session.active().is_some_and(|a| a.0 == photo) => {
+                app.ui.person_page = name;
+                ViewMode::People
+            }
+            _ => ViewMode::PhotoGrid,
+        };
+        // The place just left stays reachable with Forward; where Back goes itself is unchanged.
+        // A launch can open straight into Detail with nothing recorded before it: Back still puts
+        // the place it leaves behind the cursor so Forward returns to this Detail (#8).
+        if app.ui.nav.go_back().is_none() {
+            app.ui.nav.record_leave(left, crate::state::NavEntry { view: landing, photo: left.photo });
+        }
+        app.ui.view = landing;
     }
     Ok(Value::Null)
+}
+
+/// The `view.forward` command: to the place the last Back left.
+fn view_forward_command(app: &mut LightcraftApp) -> Result<Value, String> {
+    // Apply the place first: if selecting its photo fails, Forward stays available.
+    let Some(entry) = app.ui.nav.next_forward() else { return Ok(Value::Null) };
+    app.apply_nav(entry)?;
+    app.ui.nav.go_forward();
+    Ok(json!({"view": entry.view}))
 }
 
 /// The `view.viewOptions` command.
