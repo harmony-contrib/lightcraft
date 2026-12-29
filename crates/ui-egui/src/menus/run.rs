@@ -1823,7 +1823,7 @@ fn view_back_command(app: &mut LightcraftApp, ctx: &egui::Context) -> Result<Val
         // The place just left stays reachable with Forward; where Back goes itself is unchanged.
         // A launch can open straight into Detail with nothing recorded before it: Back still puts
         // the place it leaves behind the cursor so Forward returns to this Detail (#8).
-        if app.ui.nav.go_back().is_none() {
+        if app.ui.nav.go_back_from(left).is_none() {
             app.ui.nav.record_leave(left, crate::state::NavEntry { view: landing, photo: left.photo });
         }
         app.ui.view = landing;

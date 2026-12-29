@@ -88,6 +88,14 @@ impl NavigationHistory {
         }
     }
 
+    /// A selection can change without leaving Detail. Keep the photo actually left for Forward.
+    pub fn go_back_from(&mut self, left: NavEntry) -> Option<NavEntry> {
+        if let Some(current) = self.entries.get_mut(self.cursor) {
+            *current = left;
+        }
+        self.go_back()
+    }
+
     /// Steps back and returns the place now on show; `None` when there is none.
     pub fn go_back(&mut self) -> Option<NavEntry> {
         if !self.can_back() {

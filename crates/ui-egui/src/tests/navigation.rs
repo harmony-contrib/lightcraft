@@ -120,3 +120,18 @@ fn back_from_compare_returns_to_the_view_it_was_entered_from() {
         assert_eq!(h.app.ui.view, ViewMode::Compare, "Forward returns to Compare after Back to {enter}");
     }
 }
+
+#[test]
+fn forward_restores_the_last_photo_viewed_in_detail() {
+    let mut h = demo();
+    run(&mut h, "view.detail");
+    let first = h.app.session.active();
+    let next = h.app.session.visible().iter().copied().find(|&id| Some(id) != first).unwrap();
+    h.app.run("library.select", json!({"ids": [next.0]})).unwrap();
+    assert_eq!(h.app.session.active(), Some(next));
+    run(&mut h, "view.back");
+    assert_eq!(h.app.ui.view, ViewMode::PhotoGrid);
+    run(&mut h, "view.forward");
+    assert_eq!(h.app.ui.view, ViewMode::Detail);
+    assert_eq!(h.app.session.active(), Some(next));
+}
