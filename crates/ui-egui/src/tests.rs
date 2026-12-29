@@ -103,6 +103,7 @@ mod merge_preview;
 mod missing_sweep;
 mod mode_dropdowns;
 mod move_folder;
+mod navigation;
 mod offline;
 mod open_lightroom;
 mod panel_keys;

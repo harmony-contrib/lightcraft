@@ -273,6 +273,35 @@ impl LightcraftApp {
         }
     }
 
+    /// The place navigation is at now: the view and the photo it shows.
+    pub(crate) fn nav_entry(&self) -> crate::state::NavEntry {
+        crate::state::NavEntry { view: self.ui.view, photo: self.session.active() }
+    }
+
+    /// Shows `view` from a panel interaction (not a command, so [`Self::run_typed`]'s own
+    /// recording does not see it), recording the place in the navigation history.
+    pub(crate) fn show_view(&mut self, view: crate::state::ViewMode) {
+        let before = self.nav_entry();
+        self.ui.view = view;
+        let after = self.nav_entry();
+        if after != before {
+            self.ui.nav.record_transition(before, after);
+        }
+    }
+
+    /// Moves the UI to a recorded navigation place ([`crate::state::NavigationHistory`]).
+    pub(crate) fn apply_nav(&mut self, entry: crate::state::NavEntry) -> Result<(), String> {
+        if let Some(photo) = entry.photo
+            && self.session.active() != Some(photo)
+        {
+            // A stroke painted on the photo being left ends first, as any other photo change does.
+            self.cancel_brush_gesture();
+            self.session.execute("library.select", &serde_json::json!({"ids": [photo]})).map_err(|e| e.to_string())?;
+        }
+        self.ui.view = entry.view;
+        Ok(())
+    }
+
     /// Run a UI or engine command by id. The single entry point for every frontend path.
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
         self.run_typed(id, params).map_err(|e| e.message)
@@ -291,11 +320,21 @@ impl LightcraftApp {
         // (seen before and after each command, so a selection changed and changed back between two
         // UI passes still counts as changed)
         self.selection_changes();
+        let nav_before = self.nav_entry();
         let r = self.run_command(id, params);
         // the panel a command left on show is noted now, not at the next frame, success or not: the next command
         // of the same frame (a script, queued shortcuts) sees it (Close Panel, B, Done = the column stays hidden)
         self.ui.note_right();
         self.selection_changes();
+        // Every move between views is a place Back and Forward can reach, except the two commands
+        // that move through them. Picking another photo inside the same view is not a view move:
+        // Back still leaves the view (to the grid or a person's page) rather than stepping photos.
+        if !matches!(id, "view.back" | "view.forward") {
+            let nav_after = self.nav_entry();
+            if nav_after.view != nav_before.view {
+                self.ui.nav.record_transition(nav_before, nav_after);
+            }
+        }
         r
     }
 
